@@ -14,14 +14,16 @@ jobs:
 
       - name: 2. Download Source NoGravityKernel & Toolchain
         run: |
-          git clone --depth=1 https://github.com -b s-caf kernel
-          git clone --depth=1 https://github.com clang
-          git clone --depth=1 https://github.com anykernel
+          GH="https://github.com"
+          git clone --depth=1 "$GH/Pierre2324/NGK_android_kernel_xiaomi_sdm845.git" -b s-caf kernel
+          git clone --depth=1 "$GH/ZyCromerZ/Clang.git" -b 14.0.6 clang
+          git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" anykernel
 
       - name: 3. Integrasi KernelSU-Next Legacy & Config
         working-directory: kernel
         run: |
-          curl -LSs "https://githubusercontent.com" | bash -s legacy
+          RAW="https://raw.githubusercontent.com"
+          curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
           
           DEFCONFIG=$(ls arch/arm64/configs/* | grep -E "nogravity|beryllium" | head -n 1 | xargs basename)
           echo "Memakai defconfig: $DEFCONFIG"
