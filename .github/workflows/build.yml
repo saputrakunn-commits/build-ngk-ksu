@@ -16,7 +16,7 @@ jobs:
         run: |
           GH="https://github.com"
           git clone --depth=1 "$GH/Pierre2324/NGK_android_kernel_xiaomi_sdm845.git" -b s-caf kernel
-          mkdir clang && wget -qO- "$GH/ZyCromerZ/Clang/releases/download/14.0.6-20230709-release/Clang-14.0.6-20230709.tar.gz" | tar -xz -C clang
+          git clone --depth=1 "$GH/kdrag0n/proton-clang.git" clang
           git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" anykernel
 
       - name: 3. Integrasi KernelSU-Next Legacy & Config
