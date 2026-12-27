@@ -19,16 +19,19 @@ jobs:
           git clone --depth=1 "$GH/kdrag0n/proton-clang.git" clang
           git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" anykernel
 
-      - name: 3. Integrasi KernelSU-Next Legacy & Config
+      - name: 3. Integrasi KernelSU-Next Legacy & Patch 4.9
         working-directory: kernel
         run: |
           RAW="https://raw.githubusercontent.com"
           curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
-
-          # Patch kompatibilitas tracepoint untuk kernel 4.9
+          
+          # Patch menyeluruh kompatibilitas kernel 4.9
           sed -i 's/register_trace_prio_sys_enter(ksu_sys_enter_handler, NULL, INT_MIN)/register_trace_sys_enter(ksu_sys_enter_handler, NULL)/g' drivers/kernelsu/hook/hook_manager.c
           sed -i 's/unregister_trace_prio_sys_enter/unregister_trace_sys_enter/g' drivers/kernelsu/hook/hook_manager.c
-          sed -i 's|linux/sched/signal.h|linux/sched.h|g' drivers/kernelsu/infra/symbol_resolver.c
+          find drivers/kernelsu -type f \( -name "*.c" -o -name "*.h" \) -exec sed -i 's|linux/sched/signal.h|linux/sched.h|g' {} +
+          find drivers/kernelsu -type f \( -name "*.c" -o -name "*.h" \) -exec sed -i 's|linux/sched/task.h|linux/sched.h|g' {} +
+          sed -i 's/kvmalloc_array/kmalloc_array/g' drivers/kernelsu/infra/symbol_resolver.c
+          sed -i 's/kvfree(/kfree(/g' drivers/kernelsu/infra/symbol_resolver.c
           
           DEFCONFIG="nogravity_defconfig"
           echo "Memakai defconfig: $DEFCONFIG"
@@ -58,7 +61,7 @@ jobs:
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- 2>&1 | tee build.log
           if [ ${PIPESTATUS[0]} -ne 0 ]; then
             echo "=== DAFTAR ERROR DITEMUKAN ==="
-            grep -B 5 -A 2 -iE "error:|undefined reference|\*\*\*" build.log
+            grep -B 3 -A 3 -iE "error:|undefined reference|\*\*\*" build.log
             exit 1
           fi
 
