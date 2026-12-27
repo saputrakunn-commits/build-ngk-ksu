@@ -44,7 +44,6 @@ jobs:
           make O=out $DEFCONFIG_NAME
           make -j$(nproc --all) O=out \
             CC=clang \
-            LD=ld.lld \
             AR=llvm-ar \
             NM=llvm-nm \
             OBJCOPY=llvm-objcopy \
