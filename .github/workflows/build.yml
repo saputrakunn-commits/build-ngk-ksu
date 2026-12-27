@@ -24,6 +24,10 @@ jobs:
         run: |
           RAW="https://raw.githubusercontent.com"
           curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+
+          # Patch kompatibilitas tracepoint untuk kernel 4.9
+          sed -i 's/register_trace_prio_sys_enter(ksu_sys_enter_handler, NULL, INT_MIN)/register_trace_sys_enter(ksu_sys_enter_handler, NULL)/g' drivers/kernelsu/hook/hook_manager.c
+          sed -i 's/unregister_trace_prio_sys_enter/unregister_trace_sys_enter/g' drivers/kernelsu/hook/hook_manager.c
           
           DEFCONFIG="nogravity_defconfig"
           echo "Memakai defconfig: $DEFCONFIG"
