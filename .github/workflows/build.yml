@@ -1,0 +1,66 @@
+name: Build NoGravityKernel + KernelSU-Next
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 1. Install Paket Pendukung
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses5-dev lz4 python2 python3 unzip wget zip zstd
+
+      - name: 2. Download Source NoGravityKernel & Toolchain
+        run: |
+          git clone --depth=1 https://github.com -b s-caf kernel
+          git clone --depth=1 https://gitlab.com clang
+          git clone --depth=1 https://github.com anykernel
+
+      - name: 3. Integrasi KernelSU-Next Legacy & Config
+        working-directory: kernel
+        run: |
+          curl -LSs "https://githubusercontent.com" | bash -s legacy
+          
+          # Cari otomatis file defconfig NGK/beryllium
+          DEFCONFIG=$(ls arch/arm64/configs/* | grep -E "nogravity|beryllium" | head -n 1 | xargs basename)
+          echo "Memakai defconfig: $DEFCONFIG"
+          echo "DEFCONFIG_NAME=$DEFCONFIG" >> $GITHUB_ENV
+          
+          # Aktifkan KSU & Kprobe
+          echo "CONFIG_KSU=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KPROBES=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_HAVE_KPROBES=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KPROBE_EVENTS=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_KPROBE_HOOK=y" >> arch/arm64/configs/$DEFCONFIG
+
+      - name: 4. Compile Kernel
+        working-directory: kernel
+        run: |
+          export PATH="$GITHUB_WORKSPACE/clang/bin:$PATH"
+          export ARCH=arm64
+          export SUBARCH=arm64
+          make O=out $DEFCONFIG_NAME
+          make -j$(nproc --all) O=out \
+            CC=clang \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            AR=llvm-ar \
+            NM=llvm-nm \
+            OBJCOPY=llvm-objcopy \
+            OBJDUMP=llvm-objdump \
+            STRIP=llvm-strip
+
+      - name: 5. Bungkus Jadi File ZIP Siap Flash
+        run: |
+          cp kernel/out/arch/arm64/boot/Image.gz-dtb anykernel/
+          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel/anykernel.sh
+          cd anykernel
+          zip -r9 ../NGK-POCO-F1-KernelSU-Next.zip * -x .git README.md *placeholder
+
+      - name: 6. Upload Hasil Build (.zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: NGK-POCO-F1-KernelSU-Next
+          path: NGK-POCO-F1-KernelSU-Next.zip
