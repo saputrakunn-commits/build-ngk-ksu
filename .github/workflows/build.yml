@@ -25,7 +25,7 @@ jobs:
           RAW="https://raw.githubusercontent.com"
           curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
           
-          DEFCONFIG=$(ls arch/arm64/configs/* | grep -E "nogravity|beryllium" | head -n 1 | xargs basename)
+          DEFCONFIG="nogravity_defconfig"
           echo "Memakai defconfig: $DEFCONFIG"
           echo "DEFCONFIG_NAME=$DEFCONFIG" >> $GITHUB_ENV
           
@@ -44,13 +44,14 @@ jobs:
           make O=out $DEFCONFIG_NAME
           make -j$(nproc --all) O=out \
             CC=clang \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LD=ld.lld \
             AR=llvm-ar \
             NM=llvm-nm \
             OBJCOPY=llvm-objcopy \
             OBJDUMP=llvm-objdump \
-            STRIP=llvm-strip
+            STRIP=llvm-strip \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
       - name: 5. Bungkus Jadi File ZIP Siap Flash
         run: |
