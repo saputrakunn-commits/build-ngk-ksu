@@ -51,6 +51,7 @@ jobs:
           export ARCH=arm64
           export SUBARCH=arm64
           make O=out $DEFCONFIG_NAME
+          scripts/config --file out/.config -d IKCONFIG -d IKCONFIG_PROC
           make -j$(nproc --all) O=out \
             CC=clang \
             AR=llvm-ar \
