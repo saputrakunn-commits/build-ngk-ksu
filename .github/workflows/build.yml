@@ -54,7 +54,12 @@ jobs:
             OBJDUMP=llvm-objdump \
             STRIP=llvm-strip \
             CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- 2>&1 | tee build.log
+          if [ ${PIPESTATUS[0]} -ne 0 ]; then
+            echo "=== DAFTAR ERROR DITEMUKAN ==="
+            grep -C 3 -iE "error:|undefined reference" build.log
+            exit 1
+          fi
 
       - name: 5. Bungkus Jadi File ZIP Siap Flash
         run: |
