@@ -35,7 +35,8 @@ jobs:
             -e 's/kvfree(/kfree(/g' \
             -e 's/EPOLLIN/POLLIN/g' \
             -e 's/EPOLLRDNORM/POLLRDNORM/g' \
-            -e 's/__poll_t/unsigned int/g' {} +
+            -e 's/__poll_t/unsigned int/g' \
+            -e '/typedef unsigned int unsigned int;/d' {} +
           
           DEFCONFIG="nogravity_defconfig"
           echo "Memakai defconfig: $DEFCONFIG"
