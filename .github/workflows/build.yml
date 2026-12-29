@@ -18,15 +18,19 @@ jobs:
           git clone --depth=1 "$GH/Pierre2324/NGK_android_kernel_xiaomi_sdm845.git" -b t-caf-latest kernel
           git clone --depth=1 "$GH/kdrag0n/proton-clang.git" clang
 
-      - name: 3. Cabut KSU Lama & Pasang KernelSU-Next Legacy
+     - name: 3. Cabut KSU Lama & Pasang KernelSU-Next Legacy
         working-directory: kernel
         run: |
-          # Hapus KernelSU lama jika sudah ada di source NGK 4.x
-          rm -rf KernelSU drivers/kernelsu
+          set -e
+          rm -rf KernelSU KernelSU-Next drivers/kernelsu
           sed -i '/kernelsu/d' drivers/Kconfig drivers/Makefile || true
 
+          # Tarik langsung dari branch legacy (bukan next!)
           RAW="https://raw.githubusercontent.com"
-          curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+          curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
+
+          # Pastikan folder driver benar-benar terunduh (gagal otomatis jika kosong)
+          test -d KernelSU-Next/kernel
 
           # Patch kompatibilitas header & API kernel 4.9
           find -L drivers/kernelsu -type f \( -name "*.c" -o -name "*.h" \) -exec sed -i \
@@ -41,22 +45,17 @@ jobs:
             -e 's/__poll_t/unsigned int/g' \
             -e '/typedef unsigned int unsigned int;/d' {} +
 
-          # Suntikkan Manual Hooks & path_umount (jika belum ada dari NGK)
+          # Suntikkan Manual Hooks & path_umount (wajib ketemu, jika gagal build berhenti)
           python3 - << 'EOF'
           def patch_file(path, old, new):
               with open(path, 'r') as f:
                   content = f.read()
-              if "ksu_handle_" in new and new.split("ksu_handle_")[1].split("(")[0] in content:
-                  return
-              if old in content:
-                  content = content.replace(old, new, 1)
-                  with open(path, 'w') as f:
-                      f.write(content)
+              assert old in content, f"GAGAL PATCH: Target '{old}' tidak ditemukan di {path}"
+              content = content.replace(old, new, 1)
+              with open(path, 'w') as f:
+                  f.write(content)
 
-          with open("fs/namespace.c", "r") as f:
-              ns = f.read()
-          if "path_umount(" not in ns:
-              umount_code = """static int can_umount(const struct path *path, int flags)
+          umount_code = """static int can_umount(const struct path *path, int flags)
           {
           	struct mount *mnt = real_mount(path->mnt);
           	if (flags & ~(MNT_FORCE | MNT_DETACH | MNT_EXPIRE | UMOUNT_NOFOLLOW))
@@ -87,9 +86,9 @@ jobs:
           }
 
           SYSCALL_DEFINE2(umount,"""
-              patch_file("fs/namespace.c", "SYSCALL_DEFINE2(umount,", umount_code)
-              with open("fs/internal.h", "a") as f:
-                  f.write("\nint path_umount(struct path *path, int flags);\n")
+          patch_file("fs/namespace.c", "SYSCALL_DEFINE2(umount,", umount_code)
+          with open("fs/internal.h", "a") as f:
+              f.write("\nint path_umount(struct path *path, int flags);\n")
 
           patch_file("fs/exec.c",
               "static int do_execveat_common(int fd, struct filename *filename,",
@@ -121,7 +120,7 @@ jobs:
 
           patch_file("kernel/reboot.c",
               "SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,",
-              "#ifdef CONFIG_KSU\nextern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user **arg);\n#endif\nSYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,")
+              "#ifdef CONFIG_KSU\nextern int ksu_handle_sys_reboot(int magic1, int, magic2, unsigned int cmd, void __user **arg);\n#endif\nSYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int cmd,")
           patch_file("kernel/reboot.c",
               "if (!ns_capable(pid_ns->user_ns, CAP_SYS_BOOT))",
               "#ifdef CONFIG_KSU\n\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);\n#endif\n\tif (!ns_capable(pid_ns->user_ns, CAP_SYS_BOOT))")
@@ -132,7 +131,7 @@ jobs:
           patch_file("drivers/input/input.c",
               "int disposition = input_get_disposition(dev, type, code, &value);",
               "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_input_hook))\n\t\tksu_handle_input_handle_event(&type, &code, &value);\n#endif\n\tint disposition = input_get_disposition(dev, type, code, &value);")
-          print("Patch Manual Hooks selesai!")
+          print("SUKSES: Semua Manual Hooks & Driver KernelSU-Next Legacy terpasang!")
           EOF
 
           DEFCONFIG="nogravity_defconfig"
