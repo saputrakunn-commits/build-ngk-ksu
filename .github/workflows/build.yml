@@ -18,7 +18,7 @@ jobs:
           git clone --depth=1 "$GH/Pierre2324/NGK_android_kernel_xiaomi_sdm845.git" -b t-caf-latest kernel
           git clone --depth=1 "$GH/kdrag0n/proton-clang.git" clang
 
-     - name: 3. Cabut KSU Lama & Pasang KernelSU-Next Legacy
+      - name: 3. Cabut KSU Lama & Pasang KernelSU-Next Legacy
         working-directory: kernel
         run: |
           set -e
